@@ -61,6 +61,50 @@ El script instala Node.js si hace falta, copia la app a `/opt/gympapa`, guarda l
 
 ---
 
+## Acceso desde cualquier parte del mundo (Tailscale)
+
+Con [Tailscale](https://tailscale.com) (gratis) la app se puede usar desde fuera de casa **sin abrir puertos en el router** y sin que nadie más pueda verla.
+
+### 1. Si Gympapa está en un LXC: dar acceso a `/dev/net/tun`
+
+En el **host de Proxmox** (cambia `ID` por el número del contenedor):
+
+```bash
+cat >> /etc/pve/lxc/ID.conf <<'EOF'
+lxc.cgroup2.devices.allow: c 10:200 rwm
+lxc.mount.entry: /dev/net/tun dev/net/tun none bind,create=file
+EOF
+pct reboot ID
+```
+
+En una VM este paso no hace falta.
+
+### 2. Instalar Tailscale en el servidor
+
+Dentro de la VM o LXC donde corre Gympapa, en la carpeta del repo:
+
+```bash
+bash tailscale.sh
+```
+
+La primera vez muestra un enlace: ábrelo e inicia sesión con tu cuenta de Tailscale. Al final te da la dirección de la app, algo como:
+
+```
+https://gympapa.tu-red.ts.net
+```
+
+> Si la dirección `https://` no carga, entra en <https://login.tailscale.com/admin/dns>, activa **HTTPS Certificates** y ejecuta otra vez `tailscale serve --bg 3000`.
+
+### 3. El móvil de Papá
+
+1. Instala la app **Tailscale** (App Store / Google Play).
+2. Inicia sesión. Hay dos formas:
+   - **Con tu misma cuenta** (lo más fácil).
+   - **Con su propia cuenta:** en <https://login.tailscale.com/admin/machines>, en la máquina `gympapa` pulsa **⋯ → Share** y envíale la invitación.
+3. Con Tailscale activado, abre `https://gympapa.tu-red.ts.net` en el navegador y usa **Añadir a pantalla de inicio** para tenerla como una app.
+
+---
+
 ## Formato del CSV
 
 Primera fila con las columnas (el orden da igual, se acepta separador `,` o `;`):
