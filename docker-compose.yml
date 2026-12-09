@@ -1,0 +1,12 @@
+services:
+  gympapa:
+    build: .
+    container_name: gympapa
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    volumes:
+      - gympapa-data:/data
+
+volumes:
+  gympapa-data:

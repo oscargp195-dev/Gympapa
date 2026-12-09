@@ -1,0 +1,94 @@
+# 🍑 Gympapa
+
+App de gimnasio sencilla para Papá.
+
+- **Pantalla principal:** "A entrenar Papá", botón **Entrenar** y un calendario (desde diciembre de 2026) donde cada día entrenado se tapa con un 🍑.
+- **Mis entrenos:** lista de entrenos con sus ejercicios. Se añaden importando un **CSV**. Botón "Hoy he entrenado 🍑" para marcar el día rápidamente.
+- Los datos se guardan en el servidor (archivo `db.json`), así que se ven igual desde el móvil y desde el ordenador.
+- Se puede añadir a la pantalla de inicio del móvil como si fuera una app.
+
+No necesita base de datos ni `npm install`: solo Node.js (o Docker).
+
+---
+
+## Instalación en Proxmox
+
+### Opción A: con Docker (recomendada)
+
+En una VM o LXC que tenga Docker:
+
+```bash
+git clone https://github.com/oscargp195-dev/Gympapa.git
+cd Gympapa
+docker compose up -d --build
+```
+
+Abre `http://IP-DEL-SERVIDOR:3000`.
+
+> Si usas un LXC con Docker, activa en Proxmox: *Opciones → Características → nesting* (y `keyctl` si es un contenedor sin privilegios).
+
+Los datos se guardan en el volumen `gympapa-data`, así que no se pierden al actualizar.
+
+**Actualizar:**
+
+```bash
+cd Gympapa
+git pull
+docker compose up -d --build
+```
+
+### Opción B: sin Docker (LXC Debian/Ubuntu)
+
+Dentro del contenedor, como `root`:
+
+```bash
+apt-get update && apt-get install -y git
+git clone https://github.com/oscargp195-dev/Gympapa.git
+cd Gympapa
+bash install.sh
+```
+
+El script instala Node.js si hace falta, copia la app a `/opt/gympapa`, guarda los datos en `/var/lib/gympapa` y crea el servicio `gympapa` que arranca solo con el sistema.
+
+**Actualizar:** `cd Gympapa && git pull && bash install.sh`
+
+**Ver logs:** `journalctl -u gympapa -f`
+
+### Cambiar el puerto
+
+- Docker: en `docker-compose.yml` cambia `"3000:3000"` por `"8080:3000"` (por ejemplo).
+- Sin Docker: cambia `PORT=3000` en `/etc/systemd/system/gympapa.service` y ejecuta `systemctl daemon-reload && systemctl restart gympapa`.
+
+---
+
+## Formato del CSV
+
+Primera fila con las columnas (el orden da igual, se acepta separador `,` o `;`):
+
+| entreno | ejercicio | series | repeticiones | peso | notas |
+|---|---|---|---|---|---|
+| Día 1 - Pecho y tríceps | Press banca | 4 | 10 | 60 | Descanso 90 s |
+| Día 1 - Pecho y tríceps | Fondos | 3 | 10 | | Peso corporal |
+| Día 3 - Pierna | Sentadilla | 4 | 8 | 80 | |
+
+- Las filas con el mismo **entreno** se agrupan en una misma tarjeta.
+- Solo **ejercicio** es obligatorio.
+- Hay una plantilla en la app (botón *Descargar plantilla*) y en [`public/ejemplo-entrenos.csv`](public/ejemplo-entrenos.csv).
+- Si importas un entreno con un nombre que ya existe, la app pregunta si quieres sustituirlo.
+
+---
+
+## Copia de seguridad
+
+Todo está en un único archivo `db.json`:
+
+- Docker: `docker cp gympapa:/data/db.json ./backup-gympapa.json`
+- Sin Docker: `cp /var/lib/gympapa/db.json ./backup-gympapa.json`
+
+## Probar en local
+
+```bash
+node server.js
+```
+
+y abre `http://localhost:3000`.

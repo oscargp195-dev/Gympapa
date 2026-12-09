@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f1ec">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Gympapa">
+  <title>Gympapa</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon.svg">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <main class="app">
+
+    <!-- Pantalla principal -->
+    <section id="view-home" class="view">
+      <header class="hero">
+        <h1>A entrenar Papá</h1>
+        <p class="subtitle">Recuerda que tu hijo es el mejor</p>
+        <a href="#/entrenos" class="btn btn-primary btn-big">Entrenar</a>
+      </header>
+
+      <section class="card calendar">
+        <div class="cal-head">
+          <button class="icon-btn" id="cal-prev" aria-label="Mes anterior">‹</button>
+          <h2 id="cal-title">Diciembre 2026</h2>
+          <button class="icon-btn" id="cal-next" aria-label="Mes siguiente">›</button>
+        </div>
+        <div class="cal-weekdays">
+          <span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span>
+        </div>
+        <div class="cal-grid" id="cal-grid"></div>
+        <p class="cal-foot"><span id="cal-count">0</span> días entrenados este mes · <span id="cal-total">0</span> en total</p>
+        <p class="hint">Toca un día para marcarlo o desmarcarlo 🍑</p>
+      </section>
+    </section>
+
+    <!-- Pantalla de entrenos -->
+    <section id="view-workouts" class="view" hidden>
+      <header class="topbar">
+        <a href="#/" class="icon-btn" aria-label="Volver">‹</a>
+        <h2>Mis entrenos</h2>
+        <span class="spacer"></span>
+      </header>
+
+      <button class="btn btn-primary btn-wide" id="mark-today">Hoy he entrenado 🍑</button>
+
+      <div class="actions">
+        <label class="btn btn-ghost">
+          Importar CSV
+          <input type="file" id="csv-input" accept=".csv,text/csv" hidden>
+        </label>
+        <a class="btn btn-ghost" href="/ejemplo-entrenos.csv" download>Descargar plantilla</a>
+      </div>
+
+      <div id="workout-list" class="workout-list"></div>
+
+      <div id="empty" class="empty" hidden>
+        <p>Todavía no hay entrenos.</p>
+        <p class="muted">Importa un CSV con estas columnas:<br><code>entreno, ejercicio, series, repeticiones, peso, notas</code></p>
+      </div>
+    </section>
+
+  </main>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

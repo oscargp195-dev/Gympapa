@@ -1,0 +1,15 @@
+[Unit]
+Description=Gympapa
+After=network.target
+
+[Service]
+Type=simple
+User=gympapa
+WorkingDirectory=/opt/gympapa
+Environment=PORT=3000
+Environment=DATA_DIR=/var/lib/gympapa
+ExecStart=/usr/bin/node /opt/gympapa/server.js
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

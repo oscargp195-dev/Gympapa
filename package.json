@@ -1,0 +1,13 @@
+{
+  "name": "gympapa",
+  "version": "1.0.0",
+  "description": "App de gimnasio para Papá: entrenos y calendario de días entrenados",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
