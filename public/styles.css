@@ -187,3 +187,44 @@ code { background: var(--accent-soft); padding: 2px 6px; border-radius: 6px; fon
   font-size: .9rem; box-shadow: 0 6px 20px rgba(0,0,0,.15);
   max-width: 90vw; text-align: center;
 }
+
+/* ---------- Registro de ejercicios ---------- */
+.last { font-size: .85rem; margin-top: 8px; }
+.last strong { font-weight: 600; }
+
+.log-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.2fr auto;
+  gap: 8px;
+  align-items: end;
+  margin-top: 10px;
+}
+.log-form label {
+  display: flex; flex-direction: column; gap: 4px;
+  font-size: .72rem; color: var(--muted); font-weight: 600;
+}
+.log-form input {
+  width: 100%; min-width: 0;
+  padding: 9px 8px;
+  border: 1px solid var(--line); border-radius: 10px;
+  background: #fff; color: var(--text);
+  font-size: 1rem; font-family: inherit; text-align: center;
+}
+.log-form input:focus { outline: none; border-color: var(--accent); }
+.btn-small { padding: 10px 14px; font-size: .88rem; }
+
+.history { margin-top: 10px; }
+.history summary { font-size: .82rem; color: var(--muted); cursor: pointer; }
+.history ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.history li {
+  display: flex; align-items: center; gap: 12px;
+  padding: 6px 0; font-size: .88rem;
+  border-bottom: 1px dashed var(--line);
+}
+.history li:last-child { border-bottom: none; }
+.h-date { color: var(--muted); min-width: 52px; }
+.h-del {
+  margin-left: auto; background: none; border: none;
+  color: var(--muted); font-size: 1.1rem; cursor: pointer; padding: 0 4px;
+}
+.log-form input::placeholder { color: #cfc9c0; }

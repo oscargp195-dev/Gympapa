@@ -3,7 +3,7 @@
     'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   const START = { y: 2026, m: 11 }; // diciembre 2026 (meses 0-11)
 
-  const state = { workouts: [], days: new Set() };
+  const state = { workouts: [], days: new Set(), logs: [] };
   const $ = (id) => document.getElementById(id);
 
   // ---------- Utilidades ----------
@@ -96,11 +96,60 @@
   });
 
   // ---------- Entrenos ----------
+  const exKey = (name) => String(name).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+  const fmtKg = (n) => n === null || n === undefined ? '' :
+    Number(n).toLocaleString('es-ES', { maximumFractionDigits: 2 }) + ' kg';
+  const fmtDate = (d) => { const [y, m, dd] = d.split('-'); return `${+dd} ${MONTHS[+m - 1].slice(0, 3)}${+y !== new Date().getFullYear() ? ' ' + y : ''}`; };
+  const fmtLog = (l) => `${l.series} × ${l.repeticiones}${l.peso !== null && l.peso !== undefined ? ' · ' + fmtKg(l.peso) : ''}`;
+  const numOrEmpty = (v) => (/^\d+([.,]\d+)?$/.test(String(v || '').trim()) ? String(v).trim() : '');
+
+  function logsFor(name) {
+    const k = exKey(name);
+    return state.logs.filter((l) => exKey(l.ejercicio) === k)
+      .sort((a, b) => (b.date + b.creado).localeCompare(a.date + a.creado));
+  }
+
+  function exerciseHtml(w, e) {
+    const parts = [];
+    if (e.series || e.repeticiones) parts.push(`${esc(e.series || '?')} × ${esc(e.repeticiones || '?')}`);
+    if (e.peso) parts.push(esc(e.peso) + (/^\d+([.,]\d+)?$/.test(e.peso) ? ' kg' : ''));
+    const logs = logsFor(e.ejercicio);
+    const last = logs[0];
+    // se rellena con lo último apuntado, o con lo planificado en el CSV
+    const vSeries = last ? last.series : numOrEmpty(e.series);
+    const vReps = last ? last.repeticiones : numOrEmpty(e.repeticiones);
+    const vPeso = last ? (last.peso === null ? '' : String(last.peso).replace('.', ',')) : numOrEmpty(e.peso);
+    return `
+      <div class="exercise">
+        <div class="name">${esc(e.ejercicio)}</div>
+        ${parts.length ? `<div class="detail">Plan: ${parts.join(' · ')}</div>` : ''}
+        ${e.notas ? `<div class="notes">${esc(e.notas)}</div>` : ''}
+        ${last ? `<div class="last">Última vez (${fmtDate(last.date)}): <strong>${fmtLog(last)}</strong></div>` : ''}
+        <form class="log-form" data-ex="${esc(e.ejercicio)}" data-w="${esc(w.nombre)}">
+          <label>Series<input name="series" inputmode="numeric" pattern="[0-9]*" value="${esc(vSeries)}" required></label>
+          <label>Repes<input name="repeticiones" inputmode="numeric" pattern="[0-9]*" value="${esc(vReps)}" required></label>
+          <label>Kg<input name="peso" inputmode="decimal" placeholder="—" value="${esc(vPeso)}"></label>
+          <button class="btn btn-primary btn-small" type="submit">Apuntar</button>
+        </form>
+        ${logs.length ? `
+          <details class="history">
+            <summary>Historial (${logs.length})</summary>
+            <ul>${logs.map((l) => `
+              <li><span class="h-date">${fmtDate(l.date)}</span><span>${fmtLog(l)}</span>
+              <button class="h-del" data-log="${esc(l.id)}" aria-label="Borrar">×</button></li>`).join('')}
+            </ul>
+          </details>` : ''}
+      </div>`;
+  }
+
   function renderWorkouts() {
     const list = $('workout-list');
+    // mantener abiertas las tarjetas y los historiales que ya lo estaban
+    const openW = new Set([...list.querySelectorAll('.workout[open]')].map((d) => d.dataset.id));
+    const openH = new Set([...list.querySelectorAll('.history[open]')].map((d) => d.closest('.exercise').querySelector('form').dataset.ex));
     $('empty').hidden = state.workouts.length > 0;
     list.innerHTML = state.workouts.map((w) => `
-      <details class="card workout">
+      <details class="card workout" data-id="${esc(w.id)}" ${openW.has(w.id) ? 'open' : ''}>
         <summary>
           <div>
             <h3>${esc(w.nombre)}</h3>
@@ -109,25 +158,55 @@
           <span class="chev">›</span>
         </summary>
         <div class="exercises">
-          ${w.ejercicios.map((e) => {
-            const parts = [];
-            if (e.series || e.repeticiones) parts.push(`${esc(e.series || '?')} × ${esc(e.repeticiones || '?')}`);
-            if (e.peso) parts.push(esc(e.peso) + (/^\d+([.,]\d+)?$/.test(e.peso) ? ' kg' : ''));
-            return `
-              <div class="exercise">
-                <div class="name">${esc(e.ejercicio)}</div>
-                ${parts.length ? `<div class="detail">${parts.join(' · ')}</div>` : ''}
-                ${e.notas ? `<div class="notes">${esc(e.notas)}</div>` : ''}
-              </div>`;
-          }).join('')}
+          ${w.ejercicios.map((e) => exerciseHtml(w, e)).join('')}
         </div>
         <div class="workout-foot">
           <button class="link-danger" data-delete="${esc(w.id)}">Eliminar entreno</button>
         </div>
       </details>`).join('');
+    list.querySelectorAll('.history').forEach((h) => {
+      if (openH.has(h.closest('.exercise').querySelector('form').dataset.ex)) h.open = true;
+    });
   }
 
+  $('workout-list').addEventListener('submit', async (e) => {
+    const form = e.target.closest('.log-form');
+    if (!form) return;
+    e.preventDefault();
+    const f = new FormData(form);
+    const peso = String(f.get('peso') || '').trim().replace(',', '.');
+    if (peso && !/^\d+(\.\d{1,2})?$/.test(peso)) return toast('Peso no válido (ej: 62,5)');
+    try {
+      const data = await api('/api/logs', {
+        method: 'POST',
+        body: {
+          ejercicio: form.dataset.ex, entreno: form.dataset.w, date: todayIso(),
+          series: f.get('series'), repeticiones: f.get('repeticiones'), peso,
+        },
+      });
+      state.logs = data.logs;
+      state.days = new Set(data.days);
+      renderWorkouts();
+      renderCalendar();
+      toast('Apuntado 💪');
+    } catch (err) {
+      toast(err.message);
+    }
+  });
+
   $('workout-list').addEventListener('click', async (e) => {
+    const logId = e.target.dataset && e.target.dataset.log;
+    if (logId) {
+      if (!confirm('¿Borrar este registro?')) return;
+      try {
+        const data = await api(`/api/logs/${encodeURIComponent(logId)}`, { method: 'DELETE' });
+        state.logs = data.logs;
+        renderWorkouts();
+      } catch (err) {
+        toast(err.message);
+      }
+      return;
+    }
     const id = e.target.dataset && e.target.dataset.delete;
     if (!id) return;
     const w = state.workouts.find((x) => x.id === id);
@@ -250,6 +329,7 @@
       const data = await api('/api/data');
       state.workouts = data.workouts;
       state.days = new Set(data.days);
+      state.logs = data.logs || [];
       renderCalendar();
       renderWorkouts();
     } catch (e) {

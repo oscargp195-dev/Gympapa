@@ -26,7 +26,7 @@ const MIME = {
 
 // ---------- Base de datos (archivo JSON) ----------
 function emptyDb() {
-  return { workouts: [], days: [] };
+  return { workouts: [], days: [], logs: [] };
 }
 
 function loadDb() {
@@ -35,6 +35,7 @@ function loadDb() {
     return {
       workouts: Array.isArray(db.workouts) ? db.workouts : [],
       days: Array.isArray(db.days) ? db.days : [],
+      logs: Array.isArray(db.logs) ? db.logs : [],
     };
   } catch (e) {
     if (e.code !== 'ENOENT') console.error('No se pudo leer la base de datos:', e.message);
@@ -110,7 +111,7 @@ async function handleApi(req, res, url) {
   const p = url.pathname;
 
   if (req.method === 'GET' && p === '/api/data') {
-    return send(res, 200, { workouts: db.workouts, days: db.days, startDate: START_DATE });
+    return send(res, 200, { workouts: db.workouts, days: db.days, logs: db.logs, startDate: START_DATE });
   }
 
   if (req.method === 'POST' && p === '/api/days/toggle') {
@@ -157,6 +158,41 @@ async function handleApi(req, res, url) {
     if (db.workouts.length === before) return send(res, 404, { error: 'No encontrado' });
     saveDb(db);
     return send(res, 200, { workouts: db.workouts });
+  }
+
+  // Registro de un ejercicio: series, repeticiones y peso (admite decimales como 62.5 o 62,5)
+  if (req.method === 'POST' && p === '/api/logs') {
+    const b = await readBody(req);
+    const ejercicio = str(b.ejercicio, 100);
+    const series = parseInt(b.series, 10);
+    const repeticiones = parseInt(b.repeticiones, 10);
+    const pesoRaw = String(b.peso ?? '').trim().replace(',', '.');
+    const peso = pesoRaw === '' ? null : Math.round(Number(pesoRaw) * 100) / 100;
+    if (!ejercicio) return send(res, 400, { error: 'Falta el ejercicio' });
+    if (!isValidDate(b.date)) return send(res, 400, { error: 'Fecha no válida' });
+    if (!(series >= 1 && series <= 100)) return send(res, 400, { error: 'Series no válidas' });
+    if (!(repeticiones >= 1 && repeticiones <= 1000)) return send(res, 400, { error: 'Repeticiones no válidas' });
+    if (peso !== null && !(Number.isFinite(peso) && peso >= 0 && peso <= 2000)) return send(res, 400, { error: 'Peso no válido' });
+    db.logs.push({
+      id: crypto.randomUUID(), ejercicio, entreno: str(b.entreno, 100), date: b.date,
+      series, repeticiones, peso, creado: new Date().toISOString(),
+    });
+    // apuntar un ejercicio marca ese día como entrenado
+    if (b.date >= START_DATE && !db.days.includes(b.date)) {
+      db.days.push(b.date);
+      db.days.sort();
+    }
+    saveDb(db);
+    return send(res, 200, { logs: db.logs, days: db.days });
+  }
+
+  const delLog = p.match(/^\/api\/logs\/([\w-]+)$/);
+  if (req.method === 'DELETE' && delLog) {
+    const before = db.logs.length;
+    db.logs = db.logs.filter((l) => l.id !== delLog[1]);
+    if (db.logs.length === before) return send(res, 404, { error: 'No encontrado' });
+    saveDb(db);
+    return send(res, 200, { logs: db.logs });
   }
 
   if (req.method === 'GET' && p === '/api/health') return send(res, 200, { ok: true });

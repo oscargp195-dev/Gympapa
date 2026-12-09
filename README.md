@@ -4,6 +4,7 @@ App de gimnasio sencilla para Papá.
 
 - **Pantalla principal:** "A entrenar Papá", botón **Entrenar** y un calendario (desde diciembre de 2026) donde cada día entrenado se tapa con un 🍑.
 - **Mis entrenos:** lista de entrenos con sus ejercicios. Se añaden importando un **CSV**. Botón "Hoy he entrenado 🍑" para marcar el día rápidamente.
+- **Apuntar cada ejercicio:** series, repeticiones y peso (admite decimales como `62,5`). Se ve lo que hiciste la última vez y el historial completo. Al apuntar un ejercicio, el día se marca solo con 🍑.
 - Los datos se guardan en el servidor (archivo `db.json`), así que se ven igual desde el móvil y desde el ordenador.
 - Se puede añadir a la pantalla de inicio del móvil como si fuera una app.
 
