@@ -29,13 +29,35 @@ function emptyDb() {
   return { workouts: [], days: [], logs: [] };
 }
 
+// Registros antiguos (series + repeticiones + peso) -> lista de series
+function migrateLog(l) {
+  if (Array.isArray(l.sets)) return l;
+  const n = Math.max(1, Math.min(100, parseInt(l.series, 10) || 1));
+  const { series, repeticiones, peso, ...rest } = l;
+  return { ...rest, sets: Array.from({ length: n }, () => ({ reps: repeticiones, peso: peso ?? null })) };
+}
+
+function parseSets(list) {
+  if (!Array.isArray(list) || list.length > 100) return null;
+  const sets = [];
+  for (const x of list) {
+    const reps = parseInt(x && x.reps, 10);
+    const raw = String((x && x.peso) ?? '').trim().replace(',', '.');
+    const peso = raw === '' ? null : Math.round(Number(raw) * 100) / 100;
+    if (!(reps >= 1 && reps <= 1000)) return null;
+    if (peso !== null && !(Number.isFinite(peso) && peso >= 0 && peso <= 2000)) return null;
+    sets.push({ reps, peso });
+  }
+  return sets;
+}
+
 function loadDb() {
   try {
     const db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
     return {
       workouts: Array.isArray(db.workouts) ? db.workouts : [],
       days: Array.isArray(db.days) ? db.days : [],
-      logs: Array.isArray(db.logs) ? db.logs : [],
+      logs: (Array.isArray(db.logs) ? db.logs : []).map(migrateLog),
     };
   } catch (e) {
     if (e.code !== 'ENOENT') console.error('No se pudo leer la base de datos:', e.message);
@@ -160,30 +182,34 @@ async function handleApi(req, res, url) {
     return send(res, 200, { workouts: db.workouts });
   }
 
-  // Registro de un ejercicio: series, repeticiones y peso (admite decimales como 62.5 o 62,5)
+  // Guarda (o actualiza) lo hecho en un ejercicio: una lista de series con repes y kg.
+  // Si se envía un id existente se sustituye; si la lista está vacía, se borra.
   if (req.method === 'POST' && p === '/api/logs') {
     const b = await readBody(req);
     const ejercicio = str(b.ejercicio, 100);
-    const series = parseInt(b.series, 10);
-    const repeticiones = parseInt(b.repeticiones, 10);
-    const pesoRaw = String(b.peso ?? '').trim().replace(',', '.');
-    const peso = pesoRaw === '' ? null : Math.round(Number(pesoRaw) * 100) / 100;
+    const sets = parseSets(b.sets);
     if (!ejercicio) return send(res, 400, { error: 'Falta el ejercicio' });
     if (!isValidDate(b.date)) return send(res, 400, { error: 'Fecha no válida' });
-    if (!(series >= 1 && series <= 100)) return send(res, 400, { error: 'Series no válidas' });
-    if (!(repeticiones >= 1 && repeticiones <= 1000)) return send(res, 400, { error: 'Repeticiones no válidas' });
-    if (peso !== null && !(Number.isFinite(peso) && peso >= 0 && peso <= 2000)) return send(res, 400, { error: 'Peso no válido' });
-    db.logs.push({
-      id: crypto.randomUUID(), ejercicio, entreno: str(b.entreno, 100), date: b.date,
-      series, repeticiones, peso, creado: new Date().toISOString(),
-    });
+    if (!sets) return send(res, 400, { error: 'Revisa las repes y los kg' });
+
+    const i = b.id ? db.logs.findIndex((l) => l.id === b.id) : -1;
+    let id = i >= 0 ? db.logs[i].id : null;
+    if (sets.length === 0) {
+      if (i >= 0) db.logs.splice(i, 1);
+      id = null;
+    } else if (i >= 0) {
+      db.logs[i] = { ...db.logs[i], sets };
+    } else {
+      id = crypto.randomUUID();
+      db.logs.push({ id, ejercicio, entreno: str(b.entreno, 100), date: b.date, sets, creado: new Date().toISOString() });
+    }
     // apuntar un ejercicio marca ese día como entrenado
-    if (b.date >= START_DATE && !db.days.includes(b.date)) {
+    if (sets.length && b.date >= START_DATE && !db.days.includes(b.date)) {
       db.days.push(b.date);
       db.days.sort();
     }
     saveDb(db);
-    return send(res, 200, { logs: db.logs, days: db.days });
+    return send(res, 200, { id, logs: db.logs, days: db.days });
   }
 
   const delLog = p.match(/^\/api\/logs\/([\w-]+)$/);
